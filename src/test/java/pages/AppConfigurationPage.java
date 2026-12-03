@@ -63,8 +63,11 @@ public class AppConfigurationPage extends BasePage {
                 new Page.GetByRoleOptions().setName("Save Configuration"));
         this.goBackButton = page.getByRole(AriaRole.BUTTON,
                 new Page.GetByRoleOptions().setName("Go Back"));
+        // Field switches share the name "Show or hide field" whatever their state; on/off is
+        // only in aria-checked (verified on health-demo 2026-12-03). setChecked(true) makes
+        // each call pick the next switch still on instead of re-toggling the same one.
         this.firstToggleSwitchOn = page.getByRole(AriaRole.SWITCH,
-                new Page.GetByRoleOptions().setName("Toggle switch on")).first();
+                new Page.GetByRoleOptions().setName("Show or hide field").setChecked(true)).first();
         this.noFlowConfigError = page.getByText("No flow configuration found");
         // Field properties panel, shown after a form-field card is selected on the right.
         this.fieldLabelInput = page.locator("#campaign-new-app-configuration-redesign-standalone-label-field");
@@ -199,6 +202,41 @@ public class AppConfigurationPage extends BasePage {
       wait(6000);
         registrationAndDeliveryModule.click();
         wait(6000);
+        ensureFlowConfigLoaded();
+    }
+
+    /**
+     * Waits for the module config screen to show either its flow list or the env-side
+      On the error it clicks Retry, then falls back to reloading, a bounded
+     * number of times; if the screen never loads it fails with a message naming the
+     * environment problem instead of a locator timeout further on.
+     */
+    private void ensureFlowConfigLoaded() {
+        Locator flowList = page.locator(".full-config-wrapper__flow-item").first();
+        Locator retryButton = page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Retry"));
+        int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            flowList.or(noFlowConfigError).first()
+                    .waitFor(new Locator.WaitForOptions().setTimeout(60000));
+            if (!noFlowConfigError.isVisible()) {
+                return;
+            }
+            System.out.println("[AppConfig] 'No flow configuration found' on module screen — "
+                    + (attempt == 1 ? "clicking Retry" : "reloading") + " (attempt " + attempt + "/" + maxAttempts + ")");
+            if (attempt == 1 && retryButton.isVisible()) {
+                retryButton.click();
+            } else {
+                page.reload();
+            }
+            wait(6000);
+        }
+        flowList.or(noFlowConfigError).first()
+                .waitFor(new Locator.WaitForOptions().setTimeout(60000));
+        if (noFlowConfigError.isVisible()) {
+            throw new IllegalStateException("Environment issue: module config screen still shows "
+                    + "'No flow configuration found' after " + maxAttempts + " retries (campaign type "
+                    + campaignType + "). Not a locator failure.");
+        }
     }
 
     public void clickFirstToggleSwitchOff() {

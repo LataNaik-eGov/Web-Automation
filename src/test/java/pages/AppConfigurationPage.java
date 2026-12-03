@@ -207,8 +207,7 @@ public class AppConfigurationPage extends BasePage {
 
     /**
      * Waits for the module config screen to show either its flow list or the env-side
-     * "No flow configuration found" error (seen repeatedly for MR-DN on health-demo,
-     * 2026-12-03). On the error it clicks Retry, then falls back to reloading, a bounded
+      On the error it clicks Retry, then falls back to reloading, a bounded
      * number of times; if the screen never loads it fails with a message naming the
      * environment problem instead of a locator timeout further on.
      */
